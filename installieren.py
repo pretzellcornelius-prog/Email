@@ -25,12 +25,38 @@ def run_powershell(script):
                           capture_output=True, text=True)
 
 
+def stop_running_copy():
+    """Beendet eine noch laufende (alte) Kopie, damit die neue Version startet."""
+    import json, time, urllib.request
+    path = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "MeinMailprogramm", "laeuft.json")
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            info = json.load(f)
+    except Exception:
+        return
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{int(info['port'])}/api/quit", data=b"{}",
+                                     headers={"X-Token": info["token"], "Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=3)
+        time.sleep(1.5)
+    except Exception:
+        pass
+    pid = info.get("pid")
+    if pid:
+        subprocess.run(["taskkill", "/PID", str(int(pid)), "/F"], capture_output=True)
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
 def main():
     if os.name != "nt":
         print("Diese Installation ist fuer Windows gedacht.")
         return 1
     base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
     target = os.path.join(base, "MeinMailprogramm")
+    stop_running_copy()
     print("  [1/3] Kopiere das Programm nach:")
     print("        " + target)
     os.makedirs(os.path.join(target, "web"), exist_ok=True)

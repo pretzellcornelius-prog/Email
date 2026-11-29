@@ -10,6 +10,8 @@ Die Oberflaeche oeffnet sich im Browser unter http://127.0.0.1:<port>/
 import base64
 import email
 import email.utils
+import hashlib
+import hmac
 import imaplib
 import json
 import mimetypes
@@ -62,43 +64,110 @@ if os.name == "nt":
     class _DATA_BLOB(ctypes.Structure):
         _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
 
+    _crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
+    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _PB = ctypes.POINTER(_DATA_BLOB)
+    _crypt32.CryptProtectData.argtypes = [_PB, wintypes.LPCWSTR, _PB, ctypes.c_void_p, ctypes.c_void_p,
+                                          wintypes.DWORD, _PB]
+    _crypt32.CryptProtectData.restype = wintypes.BOOL
+    _crypt32.CryptUnprotectData.argtypes = [_PB, ctypes.c_void_p, _PB, ctypes.c_void_p, ctypes.c_void_p,
+                                            wintypes.DWORD, _PB]
+    _crypt32.CryptUnprotectData.restype = wintypes.BOOL
+    _kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    _kernel32.LocalFree.restype = ctypes.c_void_p
+
     def _dpapi(data, protect):
         buf = ctypes.create_string_buffer(data, len(data))
         blob_in = _DATA_BLOB(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char)))
         blob_out = _DATA_BLOB()
-        crypt32 = ctypes.windll.crypt32
-        fn = crypt32.CryptProtectData if protect else crypt32.CryptUnprotectData
-        ok = fn(ctypes.byref(blob_in), None, None, None, None, 0x01, ctypes.byref(blob_out))
+        if protect:
+            ok = _crypt32.CryptProtectData(ctypes.byref(blob_in), "MeinMailprogramm", None, None, None,
+                                           0x01, ctypes.byref(blob_out))
+        else:
+            ok = _crypt32.CryptUnprotectData(ctypes.byref(blob_in), None, None, None, None,
+                                             0x01, ctypes.byref(blob_out))
         if not ok:
-            raise ctypes.WinError()
+            raise ctypes.WinError(ctypes.get_last_error())
         try:
             return ctypes.string_at(blob_out.pbData, blob_out.cbData)
         finally:
-            ctypes.windll.kernel32.LocalFree(ctypes.cast(blob_out.pbData, ctypes.c_void_p))
+            _kernel32.LocalFree(ctypes.cast(blob_out.pbData, ctypes.c_void_p))
 else:
     _dpapi = None
 
 
+def _local_key():
+    """Zufaelliger Schluessel in einer Datei (Ersatz, falls die Windows-Verschluesselung nicht geht)."""
+    path = os.path.join(data_dir(), "schluessel.bin")
+    try:
+        with open(path, "rb") as f:
+            key = f.read()
+        if len(key) == 32:
+            return key
+    except OSError:
+        pass
+    key = secrets.token_bytes(32)
+    with open(path, "wb") as f:
+        f.write(key)
+    return key
+
+
+def _keystream_xor(key, nonce, data):
+    out = bytearray()
+    counter = 0
+    while len(out) < len(data):
+        out += hashlib.sha256(key + nonce + counter.to_bytes(8, "big")).digest()
+        counter += 1
+    return bytes(a ^ b for a, b in zip(data, out))
+
+
+def _key_protect(text):
+    key, nonce = _local_key(), secrets.token_bytes(16)
+    ct = _keystream_xor(key, nonce, text.encode("utf-8"))
+    tag = hmac.new(key, nonce + ct, hashlib.sha256).digest()[:16]
+    return "key:" + base64.b64encode(nonce + tag + ct).decode()
+
+
+def _key_reveal(raw):
+    key = _local_key()
+    nonce, tag, ct = raw[:16], raw[16:32], raw[32:]
+    if not hmac.compare_digest(tag, hmac.new(key, nonce + ct, hashlib.sha256).digest()[:16]):
+        raise ValueError("Schluessel passt nicht")
+    return _keystream_xor(key, nonce, ct).decode("utf-8")
+
+
 def protect_secret(text):
-    """Verschluesselt das Passwort mit dem Windows-Benutzerkonto (DPAPI)."""
+    """Verschluesselt das Passwort - bevorzugt mit dem Windows-Benutzerkonto (DPAPI)."""
     if not text:
         return ""
     if _dpapi:
         try:
-            return "dpapi:" + base64.b64encode(_dpapi(text.encode("utf-8"), True)).decode()
-        except Exception:
-            pass
-    return "b64:" + base64.b64encode(text.encode("utf-8")).decode()
+            stored = "dpapi:" + base64.b64encode(_dpapi(text.encode("utf-8"), True)).decode()
+            if reveal_secret(stored, strict=True) == text:   # Gegenprobe: laesst es sich wieder entschluesseln?
+                return stored
+        except Exception as exc:
+            log(f"Windows-Verschluesselung nicht nutzbar, verwende Ersatz: {exc}")
+    return _key_protect(text)
 
 
-def reveal_secret(stored):
+def reveal_secret(stored, strict=False):
     if not stored:
         return ""
     kind, _, payload = stored.partition(":")
-    raw = base64.b64decode(payload)
-    if kind == "dpapi":
-        return _dpapi(raw, False).decode("utf-8")
-    return raw.decode("utf-8")
+    try:
+        raw = base64.b64decode(payload)
+        if kind == "dpapi":
+            return _dpapi(raw, False).decode("utf-8")
+        if kind == "key":
+            return _key_reveal(raw)
+        return raw.decode("utf-8")
+    except Exception as exc:
+        if strict:
+            raise
+        log(f"Passwort konnte nicht entschluesselt werden ({kind}): {exc}")
+        raise UserError("Das gespeicherte Passwort fuer dieses Konto kann nicht gelesen werden. "
+                        "Bitte oben rechts ueber das Zahnrad bei diesem Konto auf \"Bearbeiten\" klicken, "
+                        "das Passwort neu eingeben und speichern.")
 
 
 # ---------------------------------------------------------------------------
@@ -226,7 +295,7 @@ def friendly_error(exc):
         return "Fehler vom Mailserver: " + text
     if isinstance(exc, OSError):
         return "Verbindungsfehler: " + text
-    return "Unerwarteter Fehler: " + text
+    return f"Unerwarteter Fehler ({type(exc).__name__}): {text}"
 
 
 # ---------------------------------------------------------------------------
@@ -1080,6 +1149,17 @@ POST_ROUTES = {
 }
 
 
+class Server(ThreadingHTTPServer):
+    """Unter Windows darf nur EIN Programm den Port belegen (sonst antworten zwei Kopien durcheinander)."""
+    allow_reuse_address = os.name != "nt"
+    daemon_threads = True
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "MeinMailprogramm/1.0"
 
@@ -1131,7 +1211,7 @@ class Handler(BaseHTTPRequestHandler):
         if not url.path.startswith("/api/"):
             return self._send(404, {"error": "Nicht gefunden"})
         if not self._token_ok(q):
-            return self._send(403, {"error": "Bitte das Programm neu starten (Sitzung abgelaufen)."})
+            return self._send(403, {"error": "Sitzung abgelaufen. Bitte die Seite neu laden (F5).", "reload": True})
         if url.path == "/api/attachment":
             try:
                 acc = acc_for(q["account"])
@@ -1158,7 +1238,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, {"error": "Nicht erlaubt"})
         url = urlparse(self.path)
         if not self._token_ok({}):
-            return self._send(403, {"error": "Bitte das Programm neu starten (Sitzung abgelaufen)."})
+            return self._send(403, {"error": "Sitzung abgelaufen. Bitte die Seite neu laden (F5).", "reload": True})
+        if url.path == "/api/quit":
+            self._send(200, {"ok": True})
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
+            return
         fn = POST_ROUTES.get(url.path)
         if not fn:
             return self._send(404, {"error": "Nicht gefunden"})
@@ -1220,7 +1304,7 @@ def main():
     start_port = int(os.environ.get("MAILPROGRAMM_PORT") or 8765)
     for port in range(start_port, start_port + 30):
         try:
-            server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+            server = Server(("127.0.0.1", port), Handler)
             break
         except OSError:
             continue
@@ -1248,6 +1332,14 @@ def main():
         server.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        try:
+            path = os.path.join(data_dir(), "laeuft.json")
+            with open(path, "r", encoding="utf-8") as f:
+                if json.load(f).get("pid") == os.getpid():
+                    os.remove(path)
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":

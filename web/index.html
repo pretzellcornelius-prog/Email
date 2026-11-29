@@ -283,6 +283,12 @@ async function api(path, body){
   catch(e){ throw new Error("Das Programm läuft nicht mehr. Bitte über das Desktop-Symbol „Mein Mailprogramm“ neu starten."); }
   let data = {};
   try { data = await res.json(); } catch(e){}
+  if (res.status === 403 && data.reload){
+    // Seite stammt von einer frueheren Sitzung: einmal automatisch neu laden
+    let tried = false; try { tried = sessionStorage.getItem("reloaded") === "1"; sessionStorage.setItem("reloaded", "1"); } catch(e){}
+    if (!tried){ location.reload(); return new Promise(() => {}); }
+  }
+  if (res.ok){ try { sessionStorage.removeItem("reloaded"); } catch(e){} }
   if (!res.ok) throw new Error(data.error || ("Fehler " + res.status));
   return data;
 }
