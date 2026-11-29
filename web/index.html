@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mein Mailprogramm</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Crect width=%2224%22 height=%2224%22 rx=%226%22 fill=%22%232563eb%22/%3E%3Cpath d=%22M5 8l7 5 7-5%22 stroke=%22white%22 stroke-width=%222%22 fill=%22none%22/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f4f5f7; --panel:#ffffff; --panel2:#fafbfc; --line:#e3e6ea; --text:#1d2330; --muted:#6b7280;
+  --hover:#f0f2f5; --sel:#e8eefc; --acc:#2563eb; --danger:#dc2626; --ok:#15803d; --shadow:0 10px 30px rgba(15,23,42,.18);
+  --radius:10px; color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#0f1115; --panel:#171a21; --panel2:#1b1f27; --line:#2a2f3a; --text:#e6e8ee; --muted:#9aa3b2;
+  --hover:#212631; --sel:#25304a; --shadow:0 10px 30px rgba(0,0,0,.5); color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;font-size:14px;background:var(--bg);color:var(--text);display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea,select{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 20%,transparent)}
+svg{width:18px;height:18px;flex:none}
+
+/* ---------- Obere Leiste ---------- */
+.topbar{display:flex;align-items:center;gap:6px;padding:0 12px;height:56px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+.brand{display:flex;align-items:center;gap:8px;font-weight:650;margin-right:14px;white-space:nowrap}
+.brand .logo{width:30px;height:30px;border-radius:8px;background:var(--acc);color:#fff;display:grid;place-items:center}
+.brand .logo svg{width:17px;height:17px}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;height:100%;align-items:stretch}
+.tab{--c:#2563eb;display:flex;align-items:center;gap:8px;padding:0 14px;border:none;background:none;border-bottom:3px solid transparent;white-space:nowrap;color:var(--muted);font-weight:550}
+.tab:hover{background:var(--hover);color:var(--text)}
+.tab.active{color:var(--text);border-bottom-color:var(--c)}
+.tab .dot{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.badge{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--c,var(--acc));color:#fff;font-size:12px;font-weight:650;display:inline-grid;place-items:center}
+.badge.err{background:var(--danger)}
+.tab-add{width:34px;height:34px;align-self:center;border-radius:8px;border:1px dashed var(--line);background:none;font-size:20px;color:var(--muted);display:grid;place-items:center;margin-left:4px}
+.tab-add:hover{border-color:var(--acc);color:var(--acc)}
+.spacer{flex:1}
+.icon-btn{width:36px;height:36px;border:none;background:none;border-radius:8px;display:grid;place-items:center;color:var(--muted)}
+.icon-btn:hover{background:var(--hover);color:var(--text)}
+.icon-btn.spin svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- Hauptbereich ---------- */
+main{flex:1;display:grid;grid-template-columns:220px 380px 1fr;min-height:0}
+.sidebar{background:var(--panel2);border-right:1px solid var(--line);padding:14px 10px;overflow-y:auto}
+.compose-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px;border:none;border-radius:var(--radius);background:var(--acc);color:#fff;font-weight:600;margin-bottom:14px;box-shadow:0 2px 6px color-mix(in srgb,var(--acc) 35%,transparent)}
+.compose-btn:hover{filter:brightness(1.07)}
+.acc-email{font-size:12px;color:var(--muted);padding:0 8px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.folders{list-style:none;margin:0;padding:0}
+.folder{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--text);user-select:none}
+.folder:hover{background:var(--hover)}
+.folder.active{background:var(--sel);color:var(--acc);font-weight:600}
+.folder.disabled{color:var(--muted);cursor:default;background:none;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding-top:12px}
+.folder span.lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.list{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.list-head{padding:14px 16px 8px;display:flex;align-items:baseline;gap:8px}
+.list-head h2{margin:0;font-size:18px}
+.list-head .cnt{color:var(--muted);font-size:12px}
+.search{padding:0 12px 10px;position:relative}
+.search input{width:100%;padding-left:34px}
+.search svg{position:absolute;left:23px;top:10px;color:var(--muted);width:16px;height:16px}
+.search .clear{position:absolute;right:20px;top:5px;border:none;background:none;color:var(--muted);font-size:18px;display:none}
+.messages{flex:1;overflow-y:auto;border-top:1px solid var(--line)}
+.msg{display:block;width:100%;text-align:left;border:none;background:none;padding:10px 16px 10px 22px;border-bottom:1px solid var(--line);position:relative}
+.msg:hover{background:var(--hover)}
+.msg.active{background:var(--sel)}
+.msg .row1{display:flex;gap:8px;align-items:baseline}
+.msg .from{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg .date{font-size:12px;color:var(--muted);white-space:nowrap}
+.msg .subj{margin-top:3px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.msg .subj svg{width:14px;height:14px}
+.msg.unread .from,.msg.unread .subj span{font-weight:700;color:var(--text)}
+.msg.unread::before{content:"";position:absolute;left:8px;top:16px;width:8px;height:8px;border-radius:50%;background:var(--acc)}
+.more{display:block;margin:12px auto;padding:8px 16px;border:1px solid var(--line);background:var(--panel);border-radius:8px}
+.empty{padding:40px 20px;text-align:center;color:var(--muted)}
+.errbox{margin:16px;padding:14px;border-radius:var(--radius);background:color-mix(in srgb,var(--danger) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--danger) 35%,transparent);line-height:1.45}
+.errbox button{margin-top:10px}
+
+.reader{background:var(--panel);display:flex;flex-direction:column;min-width:0;min-height:0}
+.toolbar{display:flex;gap:4px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap;align-items:center}
+.tbtn{display:flex;align-items:center;gap:6px;padding:7px 10px;border:none;background:none;border-radius:8px;color:var(--text)}
+.tbtn:hover{background:var(--hover)}
+.tbtn.primary{background:var(--acc);color:#fff}
+.tbtn.danger:hover{color:var(--danger)}
+.tsep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.toolbar select{padding:6px 8px}
+.rhead{padding:18px 24px 12px}
+.rhead h1{font-size:20px;margin:0 0 14px;line-height:1.3;word-break:break-word}
+.sender{display:flex;gap:12px;align-items:center}
+.avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:650;flex:none}
+.sender .who{flex:1;min-width:0}
+.sender .who b{display:block}
+.sender .who small,.rhead .meta{color:var(--muted);font-size:12.5px;word-break:break-word}
+.rhead .meta{margin-top:8px;line-height:1.5}
+.atts{display:flex;flex-wrap:wrap;gap:8px;padding:0 24px 12px}
+.att{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--text);max-width:260px;background:var(--panel2)}
+.att:hover{border-color:var(--acc)}
+.att span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att small{color:var(--muted)}
+.imgbar{margin:0 24px 10px;padding:8px 12px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);font-size:13px;display:flex;gap:10px;align-items:center}
+.imgbar button{border:none;background:none;color:var(--acc);font-weight:600;padding:0}
+.rbody{flex:1;min-height:0;display:flex;padding:0 12px 12px}
+.rbody iframe{flex:1;border:1px solid var(--line);border-radius:var(--radius);background:#fff;width:100%}
+.plain{flex:1;overflow:auto;padding:4px 12px 20px;white-space:pre-wrap;word-wrap:break-word;line-height:1.55}
+.plain a{color:var(--acc)}
+.placeholder{flex:1;display:grid;place-items:center;color:var(--muted);text-align:center}
+.placeholder svg{width:56px;height:56px;opacity:.35;margin-bottom:8px}
+
+/* ---------- Begruessung ---------- */
+.welcome{position:fixed;inset:56px 0 0 0;background:var(--bg);display:none;place-items:center;z-index:5}
+.welcome .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:36px;max-width:520px;text-align:center;box-shadow:var(--shadow)}
+.welcome h1{margin:0 0 8px}
+.welcome p{color:var(--muted);line-height:1.5}
+
+/* ---------- Fenster (Modals) ---------- */
+.overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:20px}
+.overlay.open{display:flex}
+.modal{background:var(--panel);border-radius:14px;box-shadow:var(--shadow);width:min(640px,100%);max-height:calc(100vh - 40px);display:flex;flex-direction:column;overflow:hidden}
+.modal.wide{width:min(860px,100%);height:min(760px,calc(100vh - 40px))}
+.mhead{display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.mhead h3{margin:0;flex:1;font-size:16px}
+.mbody{padding:18px;overflow-y:auto;flex:1}
+.mfoot{display:flex;gap:8px;padding:12px 18px;border-top:1px solid var(--line);align-items:center}
+.btn{padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-weight:550}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.danger{color:var(--danger)}
+.btn:disabled{opacity:.55;cursor:wait}
+.providers{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.prov{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--panel2);text-align:left;display:flex;gap:12px;align-items:center}
+.prov:hover{border-color:var(--acc)}
+.prov .pi{width:38px;height:38px;border-radius:10px;color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.prov b{display:block}
+.prov small{color:var(--muted)}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field.full{grid-column:1/-1}
+.field label{font-size:12.5px;font-weight:600;color:var(--muted)}
+.field .help{font-size:12px;color:var(--muted)}
+.hint{grid-column:1/-1;padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--acc) 9%,var(--panel));border:1px solid color-mix(in srgb,var(--acc) 25%,transparent);font-size:13px;line-height:1.5}
+details.server{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+details.server summary{cursor:pointer;font-weight:600}
+details.server .form{margin-top:12px}
+.colors{display:flex;gap:8px;flex-wrap:wrap}
+.color{width:26px;height:26px;border-radius:50%;border:3px solid transparent;cursor:pointer}
+.color.sel{border-color:var(--text)}
+.check{display:flex;gap:8px;align-items:center;grid-column:1/-1}
+.testres{grid-column:1/-1;font-size:13px;line-height:1.5}
+.testres .ok{color:var(--ok)} .testres .bad{color:var(--danger)}
+.acc-row{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px}
+.acc-row .dot{width:12px;height:12px;border-radius:50%}
+.acc-row .info{flex:1;min-width:0}
+.acc-row .info small{color:var(--muted)}
+
+/* Schreiben */
+.compose .crow{display:flex;align-items:center;border-bottom:1px solid var(--line);padding:0 18px}
+.compose .crow label{width:60px;color:var(--muted);font-size:13px;flex:none}
+.compose .crow input,.compose .crow select{flex:1;border:none;border-radius:0;padding:11px 0;background:transparent;box-shadow:none}
+.compose .crow .lnk{border:none;background:none;color:var(--muted);font-size:13px;padding:4px 6px}
+.compose .crow .lnk:hover{color:var(--acc)}
+.compose textarea{flex:1;border:none;border-radius:0;resize:none;padding:16px 18px;line-height:1.55;box-shadow:none !important;min-height:200px}
+.compose .cbody{flex:1;display:flex;flex-direction:column;min-height:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 18px 10px}
+.chip{display:flex;align-items:center;gap:6px;padding:5px 8px 5px 10px;border-radius:16px;background:var(--panel2);border:1px solid var(--line);font-size:12.5px}
+.chip button{border:none;background:none;color:var(--muted);padding:0 2px;font-size:15px;line-height:1}
+.hidden{display:none !important}
+
+/* Meldungen */
+.toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:50;align-items:center}
+.toast{background:#1f2937;color:#fff;padding:10px 16px;border-radius:10px;box-shadow:var(--shadow);max-width:560px;line-height:1.4;animation:pop .2s ease}
+.toast.err{background:var(--danger)}
+.toast.ok{background:var(--ok)}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}}
+.loading{padding:30px;text-align:center;color:var(--muted)}
+@media (max-width:1100px){main{grid-template-columns:190px 320px 1fr}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></div>Mein Mailprogramm</div>
+  <nav class="tabs" id="tabs"></nav>
+  <button class="tab-add" id="addAccountBtn" title="Konto hinzufügen">+</button>
+  <div class="spacer"></div>
+  <button class="icon-btn" id="refreshBtn" title="Aktualisieren (F5)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+  <button class="icon-btn" id="themeBtn" title="Hell / Dunkel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <button class="icon-btn" id="manageBtn" title="Konten verwalten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+
+<main>
+  <aside class="sidebar">
+    <button class="compose-btn" id="composeBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Neue E-Mail</button>
+    <div class="acc-email" id="accEmail"></div>
+    <ul class="folders" id="folders"></ul>
+  </aside>
+  <section class="list">
+    <div class="list-head"><h2 id="folderTitle">Posteingang</h2><span class="cnt" id="listCount"></span></div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="searchInput" placeholder="In diesem Ordner suchen … (Enter)">
+      <button class="clear" id="searchClear" title="Suche löschen">×</button>
+    </div>
+    <div class="messages" id="messages"></div>
+  </section>
+  <section class="reader" id="reader"></section>
+</main>
+
+<div class="welcome" id="welcome">
+  <div class="card">
+    <div class="brand" style="justify-content:center;margin:0 0 16px"><div class="logo" style="width:54px;height:54px;border-radius:14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:28px;height:28px"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></div></div>
+    <h1>Willkommen!</h1>
+    <p>Füge deine E-Mail-Konten hinzu, zum Beispiel GMX, Gmail, deine Uni-Mail und deine Arbeits-Mail.<br>Jedes Konto bekommt oben in der Leiste einen eigenen Reiter.</p>
+    <button class="btn primary" id="welcomeAdd" style="margin-top:10px">Erstes Konto hinzufügen</button>
+  </div>
+</div>
+
+<!-- Konto hinzufuegen / bearbeiten -->
+<div class="overlay" id="accountOverlay">
+  <div class="modal">
+    <div class="mhead"><h3 id="accTitle">Konto hinzufügen</h3><button class="icon-btn" data-close="accountOverlay">✕</button></div>
+    <div class="mbody" id="accBody"></div>
+    <div class="mfoot" id="accFoot"></div>
+  </div>
+</div>
+
+<!-- Konten verwalten -->
+<div class="overlay" id="manageOverlay">
+  <div class="modal">
+    <div class="mhead"><h3>Konten verwalten</h3><button class="icon-btn" data-close="manageOverlay">✕</button></div>
+    <div class="mbody" id="manageBody"></div>
+    <div class="mfoot"><button class="btn primary" id="manageAdd">+ Konto hinzufügen</button><div class="spacer"></div><button class="btn" data-close="manageOverlay">Schließen</button></div>
+  </div>
+</div>
+
+<!-- Schreiben -->
+<div class="overlay" id="composeOverlay">
+  <div class="modal wide compose">
+    <div class="mhead"><h3 id="composeTitle">Neue E-Mail</h3><button class="icon-btn" id="composeClose" title="Schließen (wird als Entwurf gespeichert)">✕</button></div>
+    <div class="cbody">
+      <div class="crow"><label>Von</label><select id="cFrom"></select></div>
+      <div class="crow"><label>An</label><input id="cTo" placeholder="name@beispiel.de, weitere@beispiel.de"><button class="lnk" id="cShowCc">CC</button><button class="lnk" id="cShowBcc">BCC</button></div>
+      <div class="crow hidden" id="cCcRow"><label>CC</label><input id="cCc"></div>
+      <div class="crow hidden" id="cBccRow"><label>BCC</label><input id="cBcc"></div>
+      <div class="crow"><label>Betreff</label><input id="cSubject"></div>
+      <textarea id="cBody" placeholder="Deine Nachricht …"></textarea>
+      <div class="chips" id="cChips"></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn primary" id="cSend">Senden</button>
+      <label class="btn" style="display:flex;gap:6px;align-items:center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.4 11-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>Anhang<input type="file" id="cFile" multiple class="hidden"></label>
+      <button class="btn" id="cSaveDraft">Entwurf speichern</button>
+      <div class="spacer"></div>
+      <span id="cStatus" style="color:var(--muted);font-size:12.5px"></span>
+      <button class="btn danger" id="cDiscard" title="Verwerfen">Verwerfen</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+"use strict";
+const TOKEN = "__TOKEN__";
+
+/* ================= Hilfsfunktionen ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+
+async function api(path, body){
+  const opt = {headers:{"X-Token":TOKEN}};
+  if (body !== undefined){ opt.method = "POST"; opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  let res;
+  try { res = await fetch(path, opt); }
+  catch(e){ throw new Error("Das Programm läuft nicht mehr. Bitte über das Desktop-Symbol „Mein Mailprogramm“ neu starten."); }
+  let data = {};
+  try { data = await res.json(); } catch(e){}
+  if (!res.ok) throw new Error(data.error || ("Fehler " + res.status));
+  return data;
+}
+const qs = o => Object.entries(o).filter(([,v]) => v !== undefined && v !== null && v !== "").map(([k,v]) => encodeURIComponent(k)+"="+encodeURIComponent(v)).join("&");
+
+function toast(msg, type="", ms=4500){
+  const el = document.createElement("div");
+  el.className = "toast " + type; el.textContent = msg;
+  $("#toasts").appendChild(el);
+  setTimeout(() => el.remove(), ms);
+}
+
+const PALETTE = ["#2563eb","#e5483c","#0f9d58","#7c3aed","#f59e0b","#0891b2","#db2777","#475569"];
+function colorFor(str){ let h=0; for (const c of String(str)) h = (h*31 + c.charCodeAt(0)) >>> 0; return PALETTE[h % PALETTE.length]; }
+
+const dayFmt = new Intl.DateTimeFormat("de-DE",{hour:"2-digit",minute:"2-digit"});
+const yearFmt = new Intl.DateTimeFormat("de-DE",{day:"numeric",month:"short"});
+const oldFmt = new Intl.DateTimeFormat("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"});
+const fullFmt = new Intl.DateTimeFormat("de-DE",{weekday:"short",day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"});
+function fmtDate(ts){
+  if (!ts) return "";
+  const d = new Date(ts*1000), n = new Date();
+  if (d.toDateString() === n.toDateString()) return dayFmt.format(d);
+  const y = new Date(n); y.setDate(n.getDate()-1);
+  if (d.toDateString() === y.toDateString()) return "Gestern";
+  if (d.getFullYear() === n.getFullYear()) return yearFmt.format(d);
+  return oldFmt.format(d);
+}
+const fmtFull = ts => ts ? fullFmt.format(new Date(ts*1000)) : "";
+const fmtSize = b => b < 1024 ? b+" B" : b < 1048576 ? Math.round(b/1024)+" KB" : (b/1048576).toFixed(1).replace(".",",")+" MB";
+const addrText = a => a ? (a.name ? `${a.name} <${a.email}>` : a.email) : "";
+const addrsText = l => (l||[]).map(addrText).join(", ");
+const linkify = t => esc(t).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+
+const ICON = {
+  inbox:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg>',
+  sent:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg>',
+  drafts:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>',
+  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>',
+  junk:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>',
+  archive:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>',
+  all:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+  flagged:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22V4M4 4h13l-2 4 2 4H4"/></svg>',
+  important:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 2 3 7h7l-5.5 4.5 2 7.5-6.5-4.5L5.5 21l2-7.5L2 9h7z"/></svg>',
+  folder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  clip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.4 11-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>',
+  reply:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 17 4 12l5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>',
+  replyAll:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 2 12l5-5"/><path d="M12 17l-5-5 5-5"/><path d="M22 18v-2a4 4 0 0 0-4-4H7"/></svg>',
+  forward:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 17 5-5-5-5"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/></svg>',
+  unread:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/><circle cx="19" cy="5" r="3" fill="currentColor"/></svg>',
+  edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  mailbig:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+};
+const SPECIAL_LABEL = {inbox:"Posteingang",sent:"Gesendet",drafts:"Entwürfe",trash:"Papierkorb",junk:"Spam",archive:"Archiv",all:"Alle Nachrichten",flagged:"Markiert",important:"Wichtig"};
+
+/* ================= Zustand ================= */
+const S = {
+  accounts: [], current: null, folders: {}, folder: {}, messages: [], offset: 0, hasMore: false,
+  total: 0, selected: null, msg: null, query: "", unread: {}, showImages: false, loadSeq: 0,
+};
+const acc = () => S.accounts.find(a => a.id === S.current);
+const curFolder = () => S.folder[S.current];
+const folderInfo = name => (S.folders[S.current] || []).find(f => f.name === name);
+const ownEmails = () => S.accounts.map(a => (a.email||"").toLowerCase());
+
+/* ================= Design (hell/dunkel) ================= */
+function applyTheme(t){ document.documentElement.dataset.theme = t; store.set("theme", t); }
+applyTheme(store.get("theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+$("#themeBtn").onclick = () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+
+/* ================= Obere Leiste ================= */
+function renderTabs(){
+  const tabs = $("#tabs"); tabs.innerHTML = "";
+  for (const a of S.accounts){
+    const b = document.createElement("button");
+    b.className = "tab" + (a.id === S.current ? " active" : "");
+    b.style.setProperty("--c", a.color || colorFor(a.id));
+    const u = S.unread[a.id];
+    let badge = "";
+    if (u && u.error) badge = `<span class="badge err" title="${esc(u.error)}">!</span>`;
+    else if (u && u.count) badge = `<span class="badge">${u.count > 999 ? "999+" : u.count}</span>`;
+    b.innerHTML = `<span class="dot"></span>${esc(a.name || a.email)}${badge}`;
+    b.title = a.email + (u && u.error ? "\n" + u.error : "");
+    b.onclick = () => selectAccount(a.id);
+    tabs.appendChild(b);
+  }
+  const total = Object.values(S.unread).reduce((s,u) => s + (u && u.count || 0), 0);
+  document.title = (total ? `(${total}) ` : "") + "Mein Mailprogramm";
+  const a = acc();
+  document.documentElement.style.setProperty("--acc", a ? (a.color || colorFor(a.id)) : "#2563eb");
+}
+
+async function loadAccounts(){
+  const d = await api("/api/accounts");
+  S.accounts = d.accounts;
+  $("#welcome").style.display = S.accounts.length ? "none" : "grid";
+  if (!S.accounts.find(a => a.id === S.current)){
+    const last = store.get("lastAccount");
+    S.current = (S.accounts.find(a => a.id === last) || S.accounts[0] || {}).id || null;
+  }
+  renderTabs();
+}
+
+async function refreshUnread(){
+  if (!S.accounts.length) return;
+  try { const d = await api("/api/unread"); S.unread = d.unread; renderTabs(); } catch(e){}
+}
+
+async function selectAccount(id){
+  S.current = id; store.set("lastAccount", id);
+  S.selected = null; S.msg = null; S.query = ""; $("#searchInput").value = ""; $("#searchClear").style.display = "none";
+  renderTabs(); renderReader();
+  const a = acc();
+  $("#accEmail").textContent = a ? a.email : "";
+  if (!a){ $("#folders").innerHTML = ""; $("#messages").innerHTML = ""; return; }
+  await loadFolders(false);
+}
+
+/* ================= Ordner ================= */
+async function loadFolders(refresh){
+  const id = S.current;
+  $("#folders").innerHTML = `<li class="loading">Lädt …</li>`;
+  $("#messages").innerHTML = `<div class="loading">Verbinde mit ${esc(acc().name)} …</div>`;
+  try {
+    const d = await api("/api/folders?" + qs({account:id, refresh: refresh ? 1 : ""}));
+    if (id !== S.current) return;
+    S.folders[id] = d.folders;
+    if (!S.folder[id] || !folderInfo(S.folder[id])){
+      const inbox = d.folders.find(f => f.special === "inbox") || d.folders.find(f => f.selectable);
+      S.folder[id] = inbox ? inbox.name : null;
+    }
+    renderFolders();
+    await loadMessages(false);
+  } catch(e){
+    if (id !== S.current) return;
+    $("#folders").innerHTML = "";
+    showListError(e.message);
+  }
+}
+
+function showListError(msg){
+  $("#listCount").textContent = "";
+  $("#messages").innerHTML = `<div class="errbox"><b>Verbindung zu ${esc(acc() ? acc().name : "")} nicht möglich</b><br>${esc(msg)}<br>
+    <button class="btn" id="errRetry">Erneut versuchen</button> <button class="btn" id="errEdit">Konto bearbeiten</button></div>`;
+  $("#errRetry").onclick = () => loadFolders(true);
+  $("#errEdit").onclick = () => openAccountForm(acc());
+}
+
+function renderFolders(){
+  const ul = $("#folders"); ul.innerHTML = "";
+  for (const f of S.folders[S.current] || []){
+    const li = document.createElement("li");
+    const label = SPECIAL_LABEL[f.special] || f.label;
+    li.className = "folder" + (f.name === curFolder() ? " active" : "") + (f.selectable ? "" : " disabled");
+    li.style.paddingLeft = (10 + (f.special ? 0 : Math.min(f.depth, 4) * 14)) + "px";
+    li.innerHTML = (f.selectable ? (ICON[f.special] || ICON.folder) : "") + `<span class="lbl">${esc(label)}</span>`;
+    li.title = f.name;
+    if (f.selectable) li.onclick = () => {
+      S.folder[S.current] = f.name; S.query = ""; $("#searchInput").value = ""; $("#searchClear").style.display = "none";
+      S.selected = null; S.msg = null; renderFolders(); renderReader(); loadMessages(false);
+    };
+    ul.appendChild(li);
+  }
+  const f = folderInfo(curFolder());
+  $("#folderTitle").textContent = f ? (SPECIAL_LABEL[f.special] || f.label) : "";
+}
+
+/* ================= E-Mail-Liste ================= */
+async function loadMessages(append, quiet){
+  const id = S.current, folder = curFolder();
+  if (!folder){ $("#messages").innerHTML = `<div class="empty">Keine Ordner gefunden.</div>`; return; }
+  const seq = ++S.loadSeq;
+  const offset = append ? S.messages.length : 0;
+  if (!append && !quiet) $("#messages").innerHTML = `<div class="loading">Lädt E-Mails …</div>`;
+  try {
+    const d = await api("/api/messages?" + qs({account:id, folder, offset, q:S.query}));
+    if (seq !== S.loadSeq || id !== S.current || folder !== curFolder()) return;
+    S.messages = append ? S.messages.concat(d.messages) : d.messages;
+    S.hasMore = d.has_more; S.total = d.total;
+    renderMessages();
+  } catch(e){
+    if (seq !== S.loadSeq) return;
+    if (quiet) return;
+    showListError(e.message);
+  }
+}
+
+function renderMessages(){
+  const box = $("#messages");
+  $("#listCount").textContent = S.total ? (S.query ? `${S.total} Treffer` : `${S.total} E-Mails`) : "";
+  if (!S.messages.length){
+    box.innerHTML = `<div class="empty">${S.query ? "Keine Treffer gefunden." : "Dieser Ordner ist leer."}</div>`;
+    return;
+  }
+  const f = folderInfo(curFolder()) || {};
+  const showTo = f.special === "sent" || f.special === "drafts";
+  const scroll = box.scrollTop;
+  box.innerHTML = "";
+  for (const m of S.messages){
+    const b = document.createElement("button");
+    b.className = "msg" + (m.seen ? "" : " unread") + (m.uid === S.selected ? " active" : "");
+    const who = showTo ? "An: " + ((m.to[0] && (m.to[0].name || m.to[0].email)) || "(kein Empfänger)")
+                       : (m.from.name || m.from.email || "(unbekannt)");
+    b.innerHTML = `<div class="row1"><span class="from">${esc(who)}</span><span class="date">${esc(fmtDate(m.date))}</span></div>
+      <div class="subj">${m.attachment ? ICON.clip : ""}<span>${esc(m.subject || "(kein Betreff)")}</span></div>`;
+    b.onclick = () => openMessage(m.uid);
+    box.appendChild(b);
+  }
+  if (S.hasMore){
+    const more = document.createElement("button");
+    more.className = "more"; more.textContent = "Weitere E-Mails laden";
+    more.onclick = () => { more.textContent = "Lädt …"; loadMessages(true); };
+    box.appendChild(more);
+  }
+  box.scrollTop = scroll;
+}
+
+let searchTimer;
+$("#searchInput").addEventListener("keydown", e => {
+  if (e.key === "Enter"){ S.query = e.target.value.trim(); $("#searchClear").style.display = S.query ? "block" : "none"; S.selected = null; loadMessages(false); }
+  if (e.key === "Escape"){ e.target.value = ""; if (S.query){ S.query = ""; loadMessages(false); } $("#searchClear").style.display = "none"; }
+});
+$("#searchClear").onclick = () => { $("#searchInput").value = ""; S.query = ""; $("#searchClear").style.display = "none"; loadMessages(false); };
+
+/* ================= Lesen ================= */
+async function openMessage(uid){
+  S.selected = uid; S.showImages = false;
+  const m = S.messages.find(x => x.uid === uid);
+  const id = S.current, folder = curFolder();
+  renderMessages();
+  $("#reader").innerHTML = `<div class="placeholder">Lädt …</div>`;
+  try {
+    const d = await api("/api/message?" + qs({account:id, folder, uid}));
+    if (S.selected !== uid || S.current !== id) return;
+    S.msg = d;
+    if (m && !m.seen){
+      m.seen = true;
+      const f = folderInfo(folder);
+      if (f && f.special === "inbox" && S.unread[id] && S.unread[id].count) S.unread[id].count--;
+      renderMessages(); renderTabs();
+    }
+    renderReader();
+  } catch(e){
+    $("#reader").innerHTML = `<div class="errbox">${esc(e.message)}</div>`;
+  }
+}
+
+function srcdoc(html, remote){
+  const ext = remote ? " https: http:" : "";
+  const csp = `default-src 'none'; img-src data:${ext}; style-src 'unsafe-inline'${ext}; font-src data:${ext}`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank">
+  <style>body{font-family:"Segoe UI",system-ui,Arial,sans-serif;font-size:14px;line-height:1.5;color:#1d2330;margin:18px;word-wrap:break-word;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}</style></head><body>${html}</body></html>`;
+}
+
+function renderReader(){
+  const r = $("#reader"), m = S.msg;
+  if (!m){
+    r.innerHTML = `<div class="placeholder"><div>${ICON.mailbig}<div>Wähle eine E-Mail aus, um sie zu lesen.</div></div></div>`;
+    return;
+  }
+  const f = folderInfo(m.folder) || {};
+  const from = m.from[0] || {name:"", email:""};
+  const name = from.name || from.email || "?";
+  const moveOpts = (S.folders[S.current] || []).filter(x => x.selectable && x.name !== m.folder)
+    .map(x => `<option value="${esc(x.name)}">${esc(SPECIAL_LABEL[x.special] || x.name)}</option>`).join("");
+  const atts = m.attachments.map(a => {
+    const href = "/api/attachment?" + qs({account:S.current, folder:m.folder, uid:m.uid, index:a.index, token:TOKEN});
+    return `<a class="att" href="${href}" download="${esc(a.name)}" title="${esc(a.name)} herunterladen">${ICON.clip}<span>${esc(a.name)}</span><small>${fmtSize(a.size)}</small></a>`;
+  }).join("");
+  r.innerHTML = `
+    <div class="toolbar">
+      ${f.special === "drafts" ? `<button class="tbtn primary" id="rEdit">${ICON.edit}Entwurf bearbeiten</button><span class="tsep"></span>` : ""}
+      ${f.special === "drafts" ? "" : `<button class="tbtn" id="rReply">${ICON.reply}Antworten</button>
+      <button class="tbtn" id="rReplyAll">${ICON.replyAll}Allen antworten</button>
+      <button class="tbtn" id="rForward">${ICON.forward}Weiterleiten</button>
+      <span class="tsep"></span>`}
+      <button class="tbtn" id="rUnread" title="Als ungelesen markieren">${ICON.unread}Ungelesen</button>
+      <select id="rMove" title="In Ordner verschieben"><option value="">Verschieben nach …</option>${moveOpts}</select>
+      <button class="tbtn danger" id="rDelete" title="Löschen (Entf)">${ICON.trash}Löschen</button>
+    </div>
+    <div class="rhead">
+      <h1>${esc(m.subject || "(kein Betreff)")}</h1>
+      <div class="sender">
+        <div class="avatar" style="background:${colorFor(from.email || name)}">${esc(name.trim().charAt(0).toUpperCase())}</div>
+        <div class="who"><b>${esc(name)}</b><small>${esc(from.email)}</small></div>
+        <small style="color:var(--muted)">${esc(fmtFull(m.date))}</small>
+      </div>
+      <div class="meta">An: ${esc(addrsText(m.to)) || "–"}${m.cc.length ? `<br>CC: ${esc(addrsText(m.cc))}` : ""}</div>
+    </div>
+    ${atts ? `<div class="atts">${atts}</div>` : ""}
+    ${m.html && m.has_remote && !S.showImages ? `<div class="imgbar">Externe Bilder wurden zum Schutz deiner Privatsphäre blockiert. <button id="rImages">Bilder anzeigen</button></div>` : ""}
+    <div class="rbody" id="rBody"></div>`;
+  const body = $("#rBody");
+  if (m.html){
+    const fr = document.createElement("iframe");
+    fr.setAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox");
+    fr.setAttribute("referrerpolicy", "no-referrer");
+    fr.srcdoc = srcdoc(m.html, S.showImages);
+    body.appendChild(fr);
+  } else {
+    const div = document.createElement("div");
+    div.className = "plain"; div.innerHTML = linkify(m.text || "");
+    body.appendChild(div);
+  }
+  if ($("#rImages")) $("#rImages").onclick = () => { S.showImages = true; renderReader(); };
+  if ($("#rReply")){
+    $("#rReply").onclick = () => openCompose("reply");
+    $("#rReplyAll").onclick = () => openCompose("replyAll");
+    $("#rForward").onclick = () => openCompose("forward");
+  }
+  if ($("#rEdit")) $("#rEdit").onclick = () => openCompose("draft");
+  $("#rUnread").onclick = markUnread;
+  $("#rDelete").onclick = deleteSelected;
+  $("#rMove").onchange = e => { if (e.target.value) moveSelected(e.target.value); };
+}
+
+async function markUnread(){
+  const m = S.msg; if (!m) return;
+  try {
+    await api("/api/flags", {account:S.current, folder:m.folder, uids:[m.uid], flag:"seen", on:false});
+    const li = S.messages.find(x => x.uid === m.uid); if (li) li.seen = false;
+    const f = folderInfo(m.folder);
+    if (f && f.special === "inbox" && S.unread[S.current]) S.unread[S.current].count = (S.unread[S.current].count||0) + 1;
+    S.selected = null; S.msg = null; renderMessages(); renderReader(); renderTabs();
+  } catch(e){ toast(e.message, "err"); }
+}
+
+function removeFromList(uid){
+  const i = S.messages.findIndex(x => x.uid === uid);
+  if (i >= 0){ S.messages.splice(i, 1); S.total = Math.max(0, S.total - 1); }
+  const next = S.messages[i] || S.messages[i-1];
+  S.selected = null; S.msg = null;
+  renderMessages(); renderReader();
+  if (next) openMessage(next.uid);
+}
+
+async function deleteSelected(){
+  const m = S.msg; if (!m) return;
+  const f = folderInfo(m.folder) || {};
+  if (f.special === "trash" && !confirm("Diese E-Mail endgültig löschen?")) return;
+  try {
+    await api("/api/delete", {account:S.current, folder:m.folder, uids:[m.uid]});
+    toast(f.special === "trash" ? "Endgültig gelöscht." : "In den Papierkorb verschoben.");
+    removeFromList(m.uid);
+  } catch(e){ toast(e.message, "err"); }
+}
+
+async function moveSelected(target){
+  const m = S.msg; if (!m) return;
+  try {
+    await api("/api/move", {account:S.current, folder:m.folder, uids:[m.uid], target});
+    const t = folderInfo(target);
+    toast("Verschoben nach „" + (t ? (SPECIAL_LABEL[t.special] || t.label) : target) + "“.");
+    removeFromList(m.uid);
+  } catch(e){ toast(e.message, "err"); }
+}
+
+/* ================= Schreiben ================= */
+let C = null; // aktueller Entwurf
+const sigBlock = a => a && a.signature ? "\n\n-- \n" + a.signature : "";
+
+function openCompose(mode){
+  if (!S.accounts.length){ openAccountWizard(); return; }
+  const a = acc() || S.accounts[0];
+  const m = S.msg;
+  C = {account:a.id, to:"", cc:"", bcc:"", subject:"", body:"", attachments:[], forward:null, dirty:false};
+  const mine = ownEmails();
+  if (m && mode !== "new"){
+    const from = m.from[0];
+    const quote = (m.quote_text || "").replace(/\s+$/, "").split("\n").map(l => "> " + l).join("\n");
+    if (mode === "reply" || mode === "replyAll"){
+      const rt = m.reply_to.length ? m.reply_to : m.from;
+      let to = rt.map(addrText);
+      let cc = [];
+      if (mode === "replyAll"){
+        to = to.concat(m.to.filter(x => !mine.includes((x.email||"").toLowerCase())).map(addrText));
+        cc = m.cc.filter(x => !mine.includes((x.email||"").toLowerCase())).map(addrText);
+      }
+      C.to = [...new Set(to)].join(", "); C.cc = cc.join(", ");
+      C.subject = /^(re|aw):/i.test(m.subject) ? m.subject : "Re: " + m.subject;
+      C.body = (sigBlock(a) || "\n") + `\n\nAm ${fmtFull(m.date)} schrieb ${addrText(from)}:\n` + quote;
+      C.in_reply_to = m.message_id; C.references = m.references;
+      C.reply_uid = m.uid; C.reply_folder = m.folder; C.reply_account = S.current;
+    } else if (mode === "forward"){
+      C.subject = /^(fwd?|wg):/i.test(m.subject) ? m.subject : "Fwd: " + m.subject;
+      C.body = (sigBlock(a) || "\n") + "\n\n---------- Weitergeleitete Nachricht ----------\n" +
+        `Von: ${addrText(from)}\nDatum: ${fmtFull(m.date)}\nBetreff: ${m.subject}\nAn: ${addrsText(m.to)}\n` +
+        (m.cc.length ? `CC: ${addrsText(m.cc)}\n` : "") + "\n" + (m.quote_text || "");
+      if (m.attachments.length) C.forward = {account:S.current, folder:m.folder, uid:m.uid, items:m.attachments.map(x => ({index:x.index, name:x.name, size:x.size}))};
+    } else if (mode === "draft"){
+      C.to = addrsText(m.to); C.cc = addrsText(m.cc); C.subject = m.subject;
+      C.body = m.text || m.quote_text || "";
+      C.draft_uid = m.uid; C.draft_folder = m.folder; C.draft_account = S.current;
+      if (m.attachments.length) C.forward = {account:S.current, folder:m.folder, uid:m.uid, items:m.attachments.map(x => ({index:x.index, name:x.name, size:x.size}))};
+    }
+  } else {
+    C.body = sigBlock(a);
+  }
+  C.lastSig = a.signature || "";
+  $("#composeTitle").textContent = {reply:"Antworten", replyAll:"Allen antworten", forward:"Weiterleiten", draft:"Entwurf bearbeiten"}[mode] || "Neue E-Mail";
+  $("#cFrom").innerHTML = S.accounts.map(x => `<option value="${x.id}">${esc(x.name)} – ${esc(x.display_name ? x.display_name + " <" + x.email + ">" : x.email)}</option>`).join("");
+  $("#cFrom").value = C.account;
+  $("#cTo").value = C.to; $("#cCc").value = C.cc; $("#cBcc").value = "";
+  $("#cSubject").value = C.subject; $("#cBody").value = C.body;
+  $("#cCcRow").classList.toggle("hidden", !C.cc); $("#cBccRow").classList.add("hidden");
+  $("#cStatus").textContent = "";
+  renderChips();
+  $("#composeOverlay").classList.add("open");
+  setTimeout(() => {
+    if (!C.to){ $("#cTo").focus(); }
+    else { const t = $("#cBody"); t.focus(); t.setSelectionRange(0,0); t.scrollTop = 0; }
+  }, 30);
+}
+
+function renderChips(){
+  const box = $("#cChips"); box.innerHTML = "";
+  C.attachments.forEach((a, i) => {
+    const el = document.createElement("span"); el.className = "chip";
+    el.innerHTML = `${ICON.clip}${esc(a.name)} <small>${fmtSize(a.size)}</small><button title="Entfernen">×</button>`;
+    el.querySelector("button").onclick = () => { C.attachments.splice(i,1); C.dirty = true; renderChips(); };
+    box.appendChild(el);
+  });
+  if (C.forward) C.forward.items.forEach((a, i) => {
+    const el = document.createElement("span"); el.className = "chip";
+    el.innerHTML = `${ICON.clip}${esc(a.name)} <small>${fmtSize(a.size)}</small><button title="Entfernen">×</button>`;
+    el.querySelector("button").onclick = () => { C.forward.items.splice(i,1); C.dirty = true; renderChips(); };
+    box.appendChild(el);
+  });
+}
+
+function collect(){
+  C.account = $("#cFrom").value; C.to = $("#cTo").value.trim(); C.cc = $("#cCc").value.trim();
+  C.bcc = $("#cBcc").value.trim(); C.subject = $("#cSubject").value; C.body = $("#cBody").value;
+  const p = {account:C.account, to:C.to, cc:C.cc, bcc:C.bcc, subject:C.subject, body:C.body,
+    attachments:C.attachments.map(a => ({name:a.name, type:a.type, data:a.data})),
+    in_reply_to:C.in_reply_to, references:C.references, reply_uid:C.reply_uid, reply_folder:C.reply_folder, reply_account:C.reply_account,
+    draft_uid:C.draft_uid, draft_folder:C.draft_folder, draft_account:C.draft_account};
+  if (C.forward && C.forward.items.length)
+    p.forward = {account:C.forward.account, folder:C.forward.folder, uid:C.forward.uid, indexes:C.forward.items.map(x => x.index)};
+  return p;
+}
+
+const hasContent = () => $("#cTo").value.trim() || $("#cSubject").value.trim() ||
+  ($("#cBody").value.trim() && $("#cBody").value.trim() !== sigBlock(S.accounts.find(a => a.id === $("#cFrom").value)).trim()) || C.attachments.length;
+
+function setBusy(b){ ["#cSend","#cSaveDraft","#cDiscard"].forEach(s => $(s).disabled = b); }
+
+async function sendMail(){
+  const p = collect();
+  if (!p.to && !p.cc && !p.bcc){ toast("Bitte mindestens einen Empfänger eintragen.", "err"); $("#cTo").focus(); return; }
+  if (!p.subject.trim() && !confirm("Ohne Betreff senden?")) return;
+  setBusy(true); $("#cStatus").textContent = "Wird gesendet …";
+  try {
+    const r = await api("/api/send", p);
+    closeCompose(true);
+    toast("E-Mail gesendet.", "ok");
+    if (r.warning) toast(r.warning, "err", 8000);
+    const f = folderInfo(curFolder());
+    if (f && (f.special === "sent" || f.special === "drafts")) loadMessages(false, true);
+  } catch(e){
+    $("#cStatus").textContent = ""; toast(e.message, "err", 9000);
+  } finally { setBusy(false); }
+}
+
+async function saveDraft(silent){
+  const p = collect();
+  setBusy(true); $("#cStatus").textContent = "Speichere Entwurf …";
+  try {
+    const r = await api("/api/draft", p);
+    C.draft_uid = r.draft_uid; C.draft_folder = r.draft_folder; C.draft_account = C.account; C.dirty = false;
+    if (C.forward && C.forward.folder === r.draft_folder) {} // Anhaenge bleiben ueber neuen Entwurf erhalten
+    $("#cStatus").textContent = "Entwurf gespeichert " + dayFmt.format(new Date());
+    if (!silent) toast("Als Entwurf gespeichert.");
+    const f = folderInfo(curFolder());
+    if (f && f.special === "drafts") loadMessages(false, true);
+    return true;
+  } catch(e){
+    $("#cStatus").textContent = ""; toast(e.message, "err", 8000); return false;
+  } finally { setBusy(false); }
+}
+
+function closeCompose(){ $("#composeOverlay").classList.remove("open"); C = null; }
+
+async function tryCloseCompose(){
+  if (!C) return;
+  if (C.dirty && hasContent()){
+    const ok = await saveDraft(true);
+    if (!ok){ if (!confirm("Der Entwurf konnte nicht gespeichert werden. Trotzdem schließen?")) return; }
+    else toast("Als Entwurf gespeichert.");
+  }
+  closeCompose();
+}
+
+$("#composeBtn").onclick = () => openCompose("new");
+$("#cSend").onclick = sendMail;
+$("#cSaveDraft").onclick = () => saveDraft(false);
+$("#composeClose").onclick = tryCloseCompose;
+$("#cDiscard").onclick = () => { if (!hasContent() || confirm("Diese E-Mail verwerfen?")) closeCompose(); };
+$("#cShowCc").onclick = () => { $("#cCcRow").classList.remove("hidden"); $("#cCc").focus(); };
+$("#cShowBcc").onclick = () => { $("#cBccRow").classList.remove("hidden"); $("#cBcc").focus(); };
+["#cTo","#cCc","#cBcc","#cSubject","#cBody"].forEach(s => $(s).addEventListener("input", () => { if (C) C.dirty = true; }));
+$("#cBody").addEventListener("keydown", e => { if (e.key === "Enter" && e.ctrlKey){ e.preventDefault(); sendMail(); } });
+$("#cFrom").onchange = () => {
+  const a = S.accounts.find(x => x.id === $("#cFrom").value);
+  const t = $("#cBody");
+  const oldB = C.lastSig ? "-- \n" + C.lastSig : "";
+  const newB = a && a.signature ? "-- \n" + a.signature : "";
+  if (oldB && t.value.includes(oldB)) t.value = t.value.replace(oldB, newB);
+  else if (!oldB && newB && !t.value.trim()) t.value = "\n\n" + newB;
+  C.lastSig = a ? a.signature || "" : "";
+};
+$("#cFile").onchange = async e => {
+  for (const file of e.target.files){
+    if (file.size > 25*1024*1024){ toast(`„${file.name}“ ist größer als 25 MB. Die meisten Anbieter lehnen das ab.`, "err", 7000); continue; }
+    const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = rej; r.readAsDataURL(file); });
+    C.attachments.push({name:file.name, type:file.type || "application/octet-stream", size:file.size, data});
+  }
+  e.target.value = ""; C.dirty = true; renderChips();
+};
+
+/* ================= Konto-Assistent ================= */
+const PROVIDERS = {
+  gmx: {label:"GMX", sub:"gmx.de, gmx.net", color:"#2563eb", imap_host:"imap.gmx.net", imap_port:993, smtp_host:"mail.gmx.net", smtp_port:587, smtp_security:"starttls", save_sent:true,
+    hint:"<b>Wichtig bei GMX:</b> Melde dich einmal auf gmx.net an und schalte unter <i>E-Mail → Einstellungen → POP3/IMAP Abruf</i> den Zugriff über POP3 und IMAP ein. Danach funktioniert dein normales GMX-Passwort."},
+  gmail: {label:"Gmail", sub:"Google-Konto", color:"#e5483c", imap_host:"imap.gmail.com", imap_port:993, smtp_host:"smtp.gmail.com", smtp_port:465, smtp_security:"ssl", save_sent:false,
+    hint:"<b>Wichtig bei Gmail:</b> Dein normales Passwort funktioniert hier nicht. Schalte im Google-Konto die Bestätigung in zwei Schritten ein und erstelle unter <i>Sicherheit → App-Passwörter</i> ein App-Passwort. Dieses 16-stellige Passwort trägst du unten ein."},
+  outlook: {label:"Outlook / Microsoft 365", sub:"Uni-Mail, Arbeits-Mail, outlook.com", color:"#0891b2", imap_host:"outlook.office365.com", imap_port:993, smtp_host:"smtp.office365.com", smtp_port:587, smtp_security:"starttls", save_sent:false,
+    hint:"<b>Wichtig bei Uni- und Arbeits-Konten:</b> Die IT der Uni bzw. des Arbeitgebers entscheidet, ob fremde E-Mail-Programme zugreifen dürfen. Falls die Anmeldung scheitert, frag dort nach, ob IMAP/SMTP erlaubt ist und ob andere Serveradressen gelten. Manche Unis nutzen eigene Server; diese kannst du unten unter „Servereinstellungen“ ändern."},
+  other: {label:"Anderer Anbieter", sub:"Server selbst eintragen", color:"#7c3aed", imap_host:"", imap_port:993, smtp_host:"", smtp_port:587, smtp_security:"starttls", save_sent:true,
+    hint:"Die Serveradressen findest du in der Hilfe deines Anbieters (Stichwort „IMAP und SMTP Einstellungen“)."},
+};
+const PI = {gmx:"G", gmail:"M", outlook:"O", other:"@"};
+
+function openAccountWizard(){
+  $("#accTitle").textContent = "Konto hinzufügen";
+  $("#accBody").innerHTML = `<p style="margin-top:0;color:var(--muted)">Welcher Anbieter?</p><div class="providers">${
+    Object.entries(PROVIDERS).map(([k,p]) => `<button class="prov" data-p="${k}"><span class="pi" style="background:${p.color}">${PI[k]}</span><span><b>${esc(p.label)}</b><small>${esc(p.sub)}</small></span></button>`).join("")
+  }</div>`;
+  $("#accFoot").innerHTML = `<div class="spacer"></div><button class="btn" data-close="accountOverlay">Abbrechen</button>`;
+  $("#accBody").querySelectorAll(".prov").forEach(b => b.onclick = () => openAccountForm(null, b.dataset.p));
+  $("#manageOverlay").classList.remove("open");
+  $("#accountOverlay").classList.add("open");
+}
+
+function openAccountForm(existing, providerKey){
+  const pk = existing ? (existing.provider || "other") : providerKey;
+  const p = PROVIDERS[pk] || PROVIDERS.other;
+  const used = S.accounts.map(a => a.color);
+  let color = existing ? existing.color : (used.includes(p.color) ? (PALETTE.find(c => !used.includes(c)) || p.color) : p.color);
+  const v = existing || {name: pk === "other" ? "" : p.label.split(" ")[0], email:"", display_name:"", username:"", imap_host:p.imap_host, imap_port:p.imap_port,
+    smtp_host:p.smtp_host, smtp_port:p.smtp_port, smtp_security:p.smtp_security, signature:"", save_sent:p.save_sent};
+  $("#accTitle").textContent = existing ? "Konto bearbeiten" : p.label + " hinzufügen";
+  $("#accBody").innerHTML = `<div class="form">
+    <div class="hint">${p.hint}</div>
+    <div class="field"><label>Name in der Leiste</label><input id="fName" value="${esc(v.name)}" placeholder="z. B. Uni, Arbeit, GMX"></div>
+    <div class="field"><label>Dein Name (für Empfänger sichtbar)</label><input id="fDisplay" value="${esc(v.display_name)}" placeholder="z. B. Max Mustermann"></div>
+    <div class="field full"><label>E-Mail-Adresse</label><input id="fEmail" type="email" value="${esc(v.email)}" placeholder="name@beispiel.de" autocomplete="off"></div>
+    <div class="field full"><label>Passwort${pk === "gmail" ? " (App-Passwort)" : ""}</label><input id="fPass" type="password" autocomplete="new-password" placeholder="${existing ? "leer lassen = unverändert" : ""}">
+      <span class="help">Wird nur auf diesem Computer gespeichert und mit deinem Windows-Benutzerkonto verschlüsselt.</span></div>
+    <details class="server" ${pk === "other" ? "open" : ""}><summary>Servereinstellungen</summary>
+      <div class="form">
+        <div class="field full"><label>Benutzername</label><input id="fUser" value="${esc(v.username && v.username !== v.email ? v.username : "")}" placeholder="leer = E-Mail-Adresse"></div>
+        <div class="field"><label>IMAP-Server (Empfang)</label><input id="fImapHost" value="${esc(v.imap_host)}" placeholder="imap.beispiel.de"></div>
+        <div class="field"><label>IMAP-Port</label><input id="fImapPort" type="number" value="${esc(v.imap_port)}"><span class="help">993 = SSL/TLS (empfohlen)</span></div>
+        <div class="field"><label>SMTP-Server (Versand)</label><input id="fSmtpHost" value="${esc(v.smtp_host)}" placeholder="smtp.beispiel.de"></div>
+        <div class="field"><label>SMTP-Port</label><input id="fSmtpPort" type="number" value="${esc(v.smtp_port)}"></div>
+        <div class="field full"><label>Verschlüsselung beim Versand</label><select id="fSmtpSec">
+          <option value="starttls">STARTTLS (meist Port 587)</option><option value="ssl">SSL/TLS (meist Port 465)</option></select></div>
+        <label class="check"><input type="checkbox" id="fSaveSent" ${v.save_sent ? "checked" : ""}> Gesendete E-Mails selbst im Ordner „Gesendet“ ablegen <span class="help">(bei Gmail und Outlook macht das der Server automatisch)</span></label>
+      </div>
+    </details>
+    <div class="field full"><label>Signatur (optional)</label><textarea id="fSig" rows="3" placeholder="Viele Grüße&#10;Max Mustermann">${esc(v.signature)}</textarea></div>
+    <div class="field full"><label>Farbe in der Leiste</label><div class="colors" id="fColors">${PALETTE.map(c => `<span class="color${c === color ? " sel" : ""}" data-c="${c}" style="background:${c}"></span>`).join("")}</div></div>
+    <div class="testres" id="fTest"></div>
+  </div>`;
+  $("#fSmtpSec").value = v.smtp_security || "starttls";
+  $("#fSmtpPort").addEventListener("change", e => { if (e.target.value === "465") $("#fSmtpSec").value = "ssl"; if (e.target.value === "587") $("#fSmtpSec").value = "starttls"; });
+  $("#fColors").querySelectorAll(".color").forEach(el => el.onclick = () => {
+    color = el.dataset.c; $("#fColors").querySelectorAll(".color").forEach(x => x.classList.toggle("sel", x === el));
+  });
+  $("#accFoot").innerHTML = `${existing ? "" : `<button class="btn" id="fBack">← Zurück</button>`}<button class="btn" id="fTestBtn">Verbindung testen</button><div class="spacer"></div><button class="btn" data-close="accountOverlay">Abbrechen</button><button class="btn primary" id="fSave">Speichern</button>`;
+  if ($("#fBack")) $("#fBack").onclick = openAccountWizard;
+
+  const gather = () => ({
+    id: existing ? existing.id : undefined, provider: pk,
+    name: $("#fName").value.trim() || $("#fEmail").value.trim(), display_name: $("#fDisplay").value.trim(),
+    email: $("#fEmail").value.trim(), password: $("#fPass").value, username: $("#fUser").value.trim() || $("#fEmail").value.trim(),
+    imap_host: $("#fImapHost").value.trim(), imap_port: +$("#fImapPort").value || 993,
+    smtp_host: $("#fSmtpHost").value.trim(), smtp_port: +$("#fSmtpPort").value || 587, smtp_security: $("#fSmtpSec").value,
+    save_sent: $("#fSaveSent").checked, signature: $("#fSig").value.replace(/\s+$/,""), color,
+  });
+  const showTest = r => {
+    $("#fTest").innerHTML = ["imap","smtp"].map(k => `<div class="${r[k].ok ? "ok" : "bad"}">${r[k].ok ? "✔" : "✖"} ${esc(r[k].message)}</div>`).join("");
+  };
+  $("#fTestBtn").onclick = async () => {
+    const d = gather();
+    if (!d.email || !d.imap_host || !d.smtp_host){ toast("Bitte E-Mail-Adresse und Server ausfüllen.", "err"); return; }
+    $("#fTestBtn").disabled = true; $("#fTest").innerHTML = "Teste Verbindung …";
+    try { showTest(await api("/api/accounts/test", d)); }
+    catch(e){ $("#fTest").innerHTML = `<div class="bad">${esc(e.message)}</div>`; }
+    finally { $("#fTestBtn").disabled = false; }
+  };
+  $("#fSave").onclick = async () => {
+    const d = gather();
+    if (!d.email){ toast("Bitte die E-Mail-Adresse eingeben.", "err"); $("#fEmail").focus(); return; }
+    if (!existing && !d.password){ toast("Bitte das Passwort eingeben.", "err"); $("#fPass").focus(); return; }
+    if (!d.imap_host || !d.smtp_host){ $("details.server").open = true; toast("Bitte IMAP- und SMTP-Server eintragen.", "err"); return; }
+    $("#fSave").disabled = true; $("#fTest").innerHTML = "Prüfe Verbindung …";
+    try {
+      const t = await api("/api/accounts/test", d);
+      showTest(t);
+      if ((!t.imap.ok || !t.smtp.ok) && !confirm("Die Verbindung hat nicht vollständig funktioniert (Details stehen im Fenster).\n\nTrotzdem speichern? Du kannst das Konto später bearbeiten.")){ return; }
+      const r = await api("/api/accounts/save", d);
+      $("#accountOverlay").classList.remove("open");
+      toast(existing ? "Konto gespeichert." : `„${r.account.name}“ wurde hinzugefügt.`, "ok");
+      await loadAccounts();
+      delete S.folders[r.account.id];
+      await selectAccount(r.account.id);
+      refreshUnread();
+    } catch(e){ toast(e.message, "err", 8000); }
+    finally { if ($("#fSave")) $("#fSave").disabled = false; }
+  };
+  $("#manageOverlay").classList.remove("open");
+  $("#accountOverlay").classList.add("open");
+  setTimeout(() => (existing ? $("#fPass") : ($("#fName").value ? $("#fEmail") : $("#fName"))).focus(), 30);
+}
+
+/* ================= Konten verwalten ================= */
+function openManage(){
+  const box = $("#manageBody");
+  if (!S.accounts.length){ box.innerHTML = `<div class="empty">Noch keine Konten.</div>`; }
+  else box.innerHTML = S.accounts.map((a, i) => `<div class="acc-row">
+      <span class="dot" style="background:${a.color || colorFor(a.id)}"></span>
+      <div class="info"><b>${esc(a.name)}</b><br><small>${esc(a.email)}</small></div>
+      <button class="icon-btn" data-up="${i}" title="Nach links" ${i === 0 ? "disabled" : ""}>◀</button>
+      <button class="icon-btn" data-down="${i}" title="Nach rechts" ${i === S.accounts.length - 1 ? "disabled" : ""}>▶</button>
+      <button class="btn" data-edit="${a.id}">Bearbeiten</button>
+      <button class="btn danger" data-del="${a.id}">Entfernen</button></div>`).join("");
+  box.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => openAccountForm(S.accounts.find(a => a.id === b.dataset.edit)));
+  box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    const a = S.accounts.find(x => x.id === b.dataset.del);
+    if (!confirm(`Konto „${a.name}“ aus dem Programm entfernen?\n\nDeine E-Mails beim Anbieter bleiben erhalten.`)) return;
+    await api("/api/accounts/delete", {id:a.id});
+    delete S.unread[a.id]; if (S.current === a.id) S.current = null;
+    await loadAccounts(); openManage();
+    if (S.current) selectAccount(S.current); else { $("#folders").innerHTML = ""; $("#messages").innerHTML = ""; S.msg = null; renderReader(); }
+  });
+  const move = async (i, d) => {
+    const ids = S.accounts.map(a => a.id); const [x] = ids.splice(i, 1); ids.splice(i + d, 0, x);
+    await api("/api/accounts/reorder", {ids}); await loadAccounts(); openManage();
+  };
+  box.querySelectorAll("[data-up]").forEach(b => b.onclick = () => move(+b.dataset.up, -1));
+  box.querySelectorAll("[data-down]").forEach(b => b.onclick = () => move(+b.dataset.down, 1));
+  $("#manageOverlay").classList.add("open");
+}
+
+/* ================= Allgemein ================= */
+document.addEventListener("click", e => {
+  const c = e.target.closest("[data-close]");
+  if (c) $("#" + c.dataset.close).classList.remove("open");
+});
+$("#addAccountBtn").onclick = openAccountWizard;
+$("#welcomeAdd").onclick = openAccountWizard;
+$("#manageBtn").onclick = openManage;
+$("#manageAdd").onclick = openAccountWizard;
+
+async function refreshAll(){
+  const btn = $("#refreshBtn"); btn.classList.add("spin");
+  try {
+    await refreshUnread();
+    if (S.current && curFolder()) await loadMessages(false, true);
+  } finally { btn.classList.remove("spin"); }
+}
+$("#refreshBtn").onclick = refreshAll;
+
+document.addEventListener("keydown", e => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if (e.key === "Escape"){
+    if ($("#composeOverlay").classList.contains("open")) tryCloseCompose();
+    else document.querySelectorAll(".overlay.open").forEach(o => o.classList.remove("open"));
+    return;
+  }
+  if (e.key === "F5"){ e.preventDefault(); refreshAll(); return; }
+  if (typing || document.querySelector(".overlay.open")) return;
+  if (e.key === "Delete" && S.msg){ deleteSelected(); }
+  else if (e.key.toLowerCase() === "n" && !e.ctrlKey){ e.preventDefault(); openCompose("new"); }
+  else if (e.key.toLowerCase() === "r" && S.msg && $("#rReply") && !e.ctrlKey){ e.preventDefault(); openCompose("reply"); }
+  else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && S.messages.length){
+    e.preventDefault();
+    const i = S.messages.findIndex(m => m.uid === S.selected);
+    const n = S.messages[Math.max(0, Math.min(S.messages.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
+    if (n) openMessage(n.uid);
+  }
+});
+window.addEventListener("beforeunload", e => { if (C && C.dirty && hasContent()){ e.preventDefault(); e.returnValue = ""; } });
+
+/* ================= Start ================= */
+(async function init(){
+  renderReader();
+  try {
+    await loadAccounts();
+    if (S.current){ selectAccount(S.current); refreshUnread(); }
+  } catch(e){ toast(e.message, "err", 10000); }
+  setInterval(() => { if (!document.hidden) refreshAll(); }, 2 * 60 * 1000);
+  // Lebenszeichen an das Programm: solange dieser Tab offen ist, laeuft es weiter
+  setInterval(() => { fetch("/api/ping", {headers:{"X-Token":TOKEN}}).catch(() => {}); }, 20 * 1000);
+})();
+</script>
+</body>
+</html>

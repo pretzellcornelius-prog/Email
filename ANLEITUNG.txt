@@ -1,0 +1,111 @@
+﻿MEIN MAILPROGRAMM - ANLEITUNG
+=============================
+
+Ein E-Mail-Programm für mehrere Konten. Oben in der Leiste steht jedes Konto
+als eigener Reiter (z. B. GMX, Uni, Arbeit, Gmail). Ein Klick genügt zum Wechseln.
+Jedes Konto bleibt getrennt: eigener Posteingang, eigene Ordner, eigene Entwürfe.
+
+
+1. EINRICHTEN (NUR EINMAL)
+-------------------------
+  a) Rechtsklick auf die ZIP-Datei -> "Alle extrahieren ..." -> "Extrahieren".
+  b) Im entpackten Ordner auf "INSTALLIEREN.bat" doppelklicken.
+
+  Die Einrichtung macht alles selbst:
+    - Falls nötig, wird Python (kostenlos) automatisch installiert.
+    - Das Programm wird nach %LOCALAPPDATA%\MeinMailprogramm kopiert.
+    - Auf dem Desktop und im Startmenü erscheint das Symbol
+      "Mein Mailprogramm".
+    - Das Programm startet zum ersten Mal.
+
+  Falls Windows "Der Computer wurde durch Windows geschützt" anzeigt:
+  auf "Weitere Informationen" -> "Trotzdem ausführen" klicken.
+
+  Danach kannst du den entpackten Ordner und die ZIP-Datei löschen.
+
+
+2. PROGRAMM STARTEN
+-------------------
+  Doppelklick auf das Symbol "Mein Mailprogramm" auf dem Desktop.
+  Das Programm öffnet sich im Browser.
+
+  Beenden: einfach den Browser-Tab schließen. Das Programm beendet sich
+  danach nach ca. 3 Minuten von selbst.
+  Klickst du auf das Symbol, während es noch läuft, öffnet sich nur
+  wieder der Tab.
+
+
+3. UPDATE / NEUE VERSION
+------------------------
+  Neue ZIP entpacken und wieder "INSTALLIEREN.bat" doppelklicken.
+  Deine Konten bleiben dabei erhalten.
+
+
+4. KONTEN HINZUFÜGEN
+--------------------
+  Auf das "+" in der oberen Leiste klicken, Anbieter wählen und die Daten
+  eintragen. Das Programm füllt die Serveradressen schon aus und testet
+  beim Speichern die Verbindung.
+
+  GMX
+    - Vorher auf gmx.net unter E-Mail -> Einstellungen -> POP3/IMAP Abruf
+      "Zugriff über POP3 und IMAP erlauben" einschalten.
+    - Normales GMX-Passwort verwenden.
+
+  Gmail
+    - Im Google-Konto die Bestätigung in zwei Schritten einschalten.
+    - Unter Google-Konto -> Sicherheit -> App-Passwörter ein App-Passwort
+      erstellen und dieses (nicht das normale Passwort) eintragen.
+
+  Uni-Mail und Arbeits-Mail (Outlook / Microsoft 365)
+    - Anbieter "Outlook / Microsoft 365" wählen und den Namen in der Leiste
+      auf "Uni" bzw. "Arbeit" ändern.
+    - Ob der Zugriff erlaubt ist, entscheidet die IT der Uni bzw. des
+      Arbeitgebers. Wenn die Anmeldung scheitert, dort fragen:
+      "Ist der IMAP- und SMTP-Zugriff für externe Mailprogramme erlaubt,
+       und wie lauten die Serveradressen?"
+    - Andere Serveradressen kannst du unter "Servereinstellungen" eintragen.
+
+
+5. BEDIENUNG
+------------
+  - Konto wechseln:     Reiter in der oberen Leiste anklicken
+  - Zahl am Reiter:     ungelesene E-Mails im Posteingang
+  - Neue E-Mail:        Knopf "Neue E-Mail" oder Taste N
+  - Antworten:          Knopf "Antworten" oder Taste R
+  - Senden:             Knopf "Senden" oder Strg + Enter
+  - Entwürfe:           Beim Schließen des Schreibfensters wird automatisch
+                        ein Entwurf im Ordner "Entwürfe" gespeichert.
+  - Löschen:            Knopf "Löschen" oder Taste Entf
+                        (verschiebt in den Papierkorb)
+  - Aktualisieren:      Knopf oben rechts oder F5
+                        (passiert sonst automatisch alle 2 Minuten)
+  - Hell/Dunkel:        Mond-Knopf oben rechts
+  - Konten bearbeiten,
+    sortieren, entfernen: Zahnrad oben rechts
+  - Externe Bilder in E-Mails werden zum Schutz blockiert.
+    Mit "Bilder anzeigen" werden sie geladen.
+
+
+6. SICHERHEIT
+-------------
+  - Alles läuft nur auf deinem Computer. Es gibt keinen fremden Server dazwischen.
+  - Die Passwörter werden mit deinem Windows-Benutzerkonto verschlüsselt
+    gespeichert in:  %APPDATA%\MeinMailprogramm\konten.json
+  - Gib deine Passwörter niemals in einen Chat ein, nur in das Programm.
+
+
+7. WENN ETWAS NICHT GEHT
+------------------------
+  "Anmeldung fehlgeschlagen"
+      -> Passwort prüfen. Gmail: App-Passwort nötig. GMX: IMAP erlauben.
+         Uni/Arbeit: bei der IT nachfragen.
+  "Server nicht gefunden"
+      -> Internetverbindung und Serveradresse prüfen.
+  "Das Programm läuft nicht mehr"
+      -> Über das Desktop-Symbol neu starten.
+  Das Programm öffnet sich nicht
+      -> In der Datei %APPDATA%\MeinMailprogramm\log.txt stehen
+         Fehlermeldungen. Diese kannst du mir schicken.
+  Desktop-Symbol fehlt
+      -> "INSTALLIEREN.bat" erneut doppelklicken.
